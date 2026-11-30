@@ -29,10 +29,11 @@ hr{border-color:var(--linha)!important}
 
 /* ---------- cabeçalho */
 .st-key-topo{background:var(--bordo);border-radius:var(--raio);padding:12px 16px 14px;margin-bottom:.4rem}
-.marca{display:flex;align-items:center;gap:12px}
+.marca{display:flex;align-items:center;gap:12px;min-height:58px}
 .marca img{width:52px;height:52px;border-radius:12px;background:#2a0a10}
 .marca .t2{font-size:.68rem;letter-spacing:.28em;text-transform:uppercase;color:var(--dourado);font-weight:900}
-.marca .t1{font-family:'Cormorant Garamond',serif;font-size:1.7rem;font-weight:700;line-height:1;color:#fff}
+.marca .t1{font-family:'Cormorant Garamond',Georgia,serif;font-size:1.7rem;font-weight:700;line-height:1.2;color:#fff;padding-bottom:3px}
+.marca .t2{line-height:1.2}
 .info-topo{display:flex;flex-wrap:wrap;gap:6px;justify-content:flex-end}
 .chip{display:inline-flex;align-items:center;gap:6px;border:1px solid rgba(233,215,176,.45);color:#fff;border-radius:999px;
  padding:3px 10px;font-size:.78rem;font-weight:700;white-space:nowrap;background:rgba(255,255,255,.06)}
@@ -87,10 +88,13 @@ input{font-size:17px!important;font-weight:700!important;color:var(--texto)!impo
 [data-testid="InputInstructions"]{display:none!important}
 
 /* ---------- cartões de número */
-[data-testid="stMetric"]{background:var(--fundo-card);border:1px solid var(--linha);border-radius:var(--raio);padding:14px 16px;box-shadow:var(--sombra);height:100%}
+[data-testid="stMetric"]{background:var(--fundo-card);border:1px solid var(--linha);border-radius:var(--raio);padding:14px 16px;box-shadow:var(--sombra);height:100%;min-height:108px}
 [data-testid="stMetricLabel"] p{font-weight:800;color:var(--texto-2);text-transform:uppercase;font-size:.72rem!important;letter-spacing:.06em}
-[data-testid="stMetricValue"]{font-weight:900;color:var(--texto);font-size:1.5rem!important}
-[data-testid="stMetricValue"] *,[data-testid="stMetricLabel"] *{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
+[data-testid="stMetricValue"]{font-weight:900;color:var(--texto);font-size:clamp(1.15rem,2vw,1.5rem)!important}
+[data-testid="stColumn"]:has([data-testid="stMetric"]),[data-testid="stColumn"]:has([data-testid="stMetric"])>[data-testid="stVerticalBlock"],[data-testid="stColumn"]:has([data-testid="stMetric"]) [data-testid="stElementContainer"]{height:100%}
+[data-testid="stHorizontalBlock"]:has([data-testid="stMetric"]){align-items:stretch}
+[data-testid="stMetricValue"] *{white-space:nowrap!important;overflow:visible!important;text-overflow:clip!important}
+[data-testid="stMetricLabel"] *{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 [data-testid="stMetricDelta"]{font-weight:700}
 [data-testid="stMetricDelta"] *{white-space:normal!important;overflow:visible!important;text-overflow:clip!important}
 .st-key-kpis [data-testid="stHorizontalBlock"]{gap:.7rem}
@@ -117,15 +121,21 @@ input{font-size:17px!important;font-weight:700!important;color:var(--texto)!impo
 .login-dica{color:var(--texto-2);margin:8px 0 4px}
 .st-key-login [data-testid="stForm"]{border:0!important;padding:0;background:transparent;box-shadow:none}
 .st-key-login [data-testid="stButtonGroup"],.st-key-login [data-testid="stButtonGroup"]>div{width:100%!important}
-.st-key-login [data-testid="stButtonGroup"]>div{flex-direction:column;gap:8px}
-.st-key-login [data-testid="stButtonGroup"] button{width:100%;min-height:3.4rem;justify-content:center}
+.st-key-login [data-testid="stButtonGroup"],.st-key-login [data-testid="stButtonGroup"]>div{width:100%!important;max-width:none!important}
+.st-key-login [role="radiogroup"]{display:grid!important;grid-template-columns:1fr 1fr;gap:10px;width:100%}
+.st-key-login [role="radiogroup"] button{white-space:normal;width:100%;min-height:3.6rem;justify-content:center;border-radius:14px;font-size:1rem}
+.st-key-login [role="radiogroup"] button[aria-checked="true"]{background:var(--vermelho)!important;color:#fff!important;border-color:var(--vermelho)!important}
+.st-key-login [role="radiogroup"] button[aria-checked="true"] *{color:#fff!important}
+@media (max-width:480px){.st-key-login [role="radiogroup"]{grid-template-columns:1fr}}
 
 /* ---------- frente de caixa */
 .st-key-busca [data-testid="stForm"]{border:0!important;padding:0;background:transparent;box-shadow:none}
 .st-key-busca input{font-size:1.25rem!important;min-height:3.4rem}
 .st-key-lista .stButton>button{justify-content:flex-start;text-align:left;min-height:3.8rem}
 .st-key-lista .stButton>button p,.st-key-lista .stButton>button div{text-align:left}
-.st-key-grade .stButton>button{min-height:5rem;text-align:left;justify-content:flex-start;line-height:1.25;padding:10px 12px}
+.st-key-grade .stElementContainer,.st-key-grade [data-testid="stButton"]{height:100%}
+.st-key-grade [data-testid="stHorizontalBlock"]{align-items:stretch;margin-bottom:.5rem}
+.st-key-grade .stButton>button{height:100%;min-height:5.6rem;text-align:left;justify-content:flex-start;align-items:flex-start;line-height:1.25;padding:10px 12px;overflow:hidden}
 .st-key-grade .stButton>button p{text-align:left;font-size:.9rem!important;font-weight:700!important}
 .vazio{text-align:center;color:var(--texto-2);padding:28px 10px;font-size:1rem;border:2px dashed var(--linha);border-radius:14px}
 .item-n{font-weight:800;font-size:1rem;color:var(--texto);margin-top:8px;line-height:1.25;overflow-wrap:anywhere}
@@ -220,3 +230,9 @@ input{font-size:17px!important;font-weight:700!important;color:var(--texto)!impo
  .st-key-grade .stButton>button p{font-size:.72rem!important}
  .chip{font-size:.72rem;padding:3px 8px}
 }
+
+/* parcelas do crédito: valor da parcela sempre numa linha só */
+.st-key-esc_parcelas .stButton>button{min-height:3.6rem}
+.st-key-esc_parcelas .stButton>button p{white-space:nowrap;line-height:1.25;font-size:1rem!important}
+@media (max-width:480px){.st-key-esc_parcelas .stButton>button p{font-size:.82rem!important}.st-key-esc_parcelas .stButton>button{padding:4px 2px}}
+.st-key-login [data-testid="stElementContainer"]:has([data-testid="stButtonGroup"]){width:100%!important}
