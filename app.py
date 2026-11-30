@@ -35,6 +35,30 @@ LOJAS = ["Aterrado", "Vila Santa Cecília"]
 VENDEDORES = ["Raphael", "Daiane", "Norma", "Outros"]
 FORMAS = {"Dinheiro": "dinheiro", "Pix": "pix", "Crédito": "credito", "Débito": "debito"}
 NOME_FORMA = {v: k for k, v in FORMAS.items()} | {"nao_informado": "Não informado"}
+PARCELAS_MAX = 10      # até quantas vezes no crédito
+PARCELA_MINIMA = 10.0  # não oferece parcela menor que isso (1x sempre aparece)
+
+
+def separar_forma(f):
+    """Na planilha o crédito parcelado fica como 'credito_3x' (assim a ponte e as colunas continuam as mesmas).
+    Devolve ('credito', 3). Qualquer outra forma devolve (forma, 1)."""
+    f = str(f or "").strip()
+    m = re.fullmatch(r"credito_(\d{1,2})x", f)
+    return ("credito", max(int(m.group(1)), 1)) if m else (f, 1)
+
+
+def forma_na_planilha(forma, parcelas=1):
+    return f"credito_{int(parcelas)}x" if forma == "credito" and int(parcelas) > 1 else forma
+
+
+def rotulo_pagamento(forma, parcelas=1):
+    nome = NOME_FORMA.get(forma, forma)
+    return f"{nome} {int(parcelas)}x" if forma == "credito" and int(parcelas) > 1 else nome
+
+
+def opcoes_parcelas(total):
+    """[(n, valor da parcela)] — 1x sempre; as outras só se a parcela não ficar abaixo do mínimo."""
+    return [(n, round(total / n, 2)) for n in range(1, PARCELAS_MAX + 1) if n == 1 or total / n >= PARCELA_MINIMA]
 
 # Vendas de antes do app estar ligado à planilha (só o total do dia). Entram uma única vez:
 # se já existirem na planilha (mesmo canceladas), não são lançadas de novo.
@@ -570,6 +594,10 @@ def _ler(b, aba):
     for c in ABAS[aba]:
         if c in NUMEROS:
             df[c] = num(df[c])
+    if aba == "Vendas":  # 'credito_3x' vira forma 'credito' + parcelas 3
+        sep = df["forma"].map(separar_forma)
+        df["forma"] = sep.map(lambda t: t[0])
+        df["parcelas"] = sep.map(lambda t: t[1]).astype(int)
     if "id" in df and aba != "Itens":
         df = df.drop_duplicates("id", keep="first")  # linha repetida na planilha conta uma vez só
     if aba == "Itens":  # o mesmo produto não aparece duas vezes na mesma venda (o carrinho junta as unidades)
@@ -824,7 +852,7 @@ def _formulario_login():
         return
     espera = st.session_state.get("login_bloqueado_ate", 0) - time.time()
     with st.form("login", border=False):
-        u = st.pills("Qual loja?", list(LOGIN_LOJA), default=None, format_func=lambda k: f"Loja {LOGIN_LOJA[k]}",
+        u = st.pills("Qual loja?", list(LOGIN_LOJA), default=None, format_func=lambda k: LOGIN_LOJA[k],
                      key="login_user")
         s = st.text_input("Senha", type="password", placeholder="••••••")
         ok = st.form_submit_button("Entrar", type="primary", width="stretch", icon=":material/login:")
@@ -913,6 +941,31 @@ def grade_botoes(opcoes, chave, colunas=2):
     return st.session_state.get(chave)
 
 
+def _parcelar(n):
+    st.session_state.parc_n = n
+
+
+def escolher_parcelas(total):
+    """Botões 1x, 2x, 3x… com o valor de cada parcela. Devolve a quantidade escolhida."""
+    ops = opcoes_parcelas(total)
+    n_ok = [n for n, _ in ops]
+    if st.session_state.get("parc_n") not in n_ok:
+        st.session_state.parc_n = 1
+    atual = st.session_state.parc_n
+    st.markdown("<div class='rotulo'>Em quantas vezes?</div>", unsafe_allow_html=True)
+    with st.container(key="esc_parcelas"):
+        for i in range(0, len(ops), 3):
+            cols = st.columns(3)
+            for c, (n, v) in zip(cols, ops[i:i + 3]):
+                nome = "À vista" if n == 1 else f"{n}x"
+                c.button(f"{nome}  \n{brl(v) if n > 1 else brl(total)}", key=f"parc{n}", width="stretch",
+                         type="primary" if n == atual else "secondary", on_click=_parcelar, args=(n,))
+    if atual > 1:
+        st.markdown(f"<div class='troco'>{atual}x de <b>{brl(round(total / atual, 2))}</b> no cartão</div>",
+                    unsafe_allow_html=True)
+    return atual
+
+
 def calcular_venda(cart, desconto_tipo, desconto_valor):
     """Conta da venda num lugar só (usada na tela e na gravação): subtotal, desconto e total, nunca negativos."""
     subtotal = round(sum(float(it["preco"]) * int(it["qtd"]) for it in cart), 2)
@@ -991,7 +1044,7 @@ def venda_concluida():
     onde = "✓ Confirmada na planilha" if na_planilha() else "✓ Gravada (modo de teste, fora da planilha)"
     aviso = " · já estava gravada (não duplicou)" if u.get("situacao") == "ja_existia" else ""
     st.markdown(f"<div class='ok-card'><div class='ok-ic'>✓</div><div><div class='ok-t'>Venda concluída</div>"
-                f"<div class='ok-s'>{brl(u['total'])} · {NOME_FORMA.get(u['forma'], u['forma'])} · {u['vendedor']}</div>"
+                f"<div class='ok-s'>{brl(u['total'])} · {rotulo_pagamento(u['forma'], u.get('parcelas', 1))} · {u['vendedor']}</div>"
                 f"{troco}<div class='ok-sub'>{onde}{aviso} · nº {u['id']}</div></div></div>", unsafe_allow_html=True)
     c1, c2 = st.columns(2)
     if c1.button("Nova venda", type="primary", width="stretch", icon=":material/add_shopping_cart:"):
@@ -1054,6 +1107,10 @@ def carrinho(loja):
         st.markdown("<div class='rotulo' id='fechar-venda'>Forma de pagamento</div>", unsafe_allow_html=True)
         forma_n = grade_botoes(FORMAS_BOTAO, "forma")
 
+        parcelas = 1
+        if forma_n == "Crédito":
+            parcelas = escolher_parcelas(total)
+
         recebido, troco = total, 0.0
         if forma_n == "Dinheiro":
             st.markdown("<div class='rotulo'>Quanto a cliente deu?</div>", unsafe_allow_html=True)
@@ -1092,7 +1149,7 @@ def carrinho(loja):
                 if erro:
                     st.error(erro, icon=":material/error:")
                 else:
-                    finalizar(loja, vend, FORMAS[forma_n], tipo_d, vd, recebido)
+                    finalizar(loja, vend, FORMAS[forma_n], tipo_d, vd, recebido, parcelas)
         if st.button("Cancelar esta venda", width="stretch", icon=":material/close:"):
             limpar_venda()
             st.rerun()
@@ -1141,23 +1198,29 @@ def atalhos(prods, est, loja):
                 unsafe_allow_html=True)
     base = prods.set_index("id")
     with st.container(key="grade"):
-        cols = st.columns(3)
-        for n, pid in enumerate(ids[:12]):
-            p = base.loc[pid]
-            q_est = int(est.get((loja, pid), 0))
-            txt_est = f"{q_est} em est." if q_est > 0 else "sem estoque"
-            if cols[n % 3].button(f"{p['nome'][:40]}  \n**{brl(p['preco'])}** · {txt_est}", key=f"at{pid}",
-                                  width="stretch"):
-                por_no_carrinho(dict(p, id=pid))
-                st.rerun()
+        for ini in range(0, len(ids[:12]), 3):
+            cols = st.columns(3)
+            for col, pid in zip(cols, ids[ini:ini + 3]):
+                p = base.loc[pid]
+                q_est = int(est.get((loja, pid), 0))
+                txt_est = f"{q_est} un." if q_est > 0 else "sem estoque"
+                nome = p["nome"] if len(p["nome"]) <= 34 else p["nome"][:33].rstrip() + "…"
+                if col.button(f"{nome}  \n**{brl(p['preco'])}** · {txt_est}", key=f"at{pid}", width="stretch"):
+                    por_no_carrinho(dict(p, id=pid))
+                    st.rerun()
 
 
 def limpar_venda():
     st.session_state.carrinho = []
     st.session_state.resultados = []
-    for k in [k for k in st.session_state if k in ("desconto", "forma", "tipo_desc", "deu", "com_desc", "venda_pendente")
+    for k in [k for k in st.session_state if k in ("desconto", "forma", "tipo_desc", "deu", "com_desc", "venda_pendente", "parc_n")
               or str(k).startswith("rec")]:
         st.session_state.pop(k, None)
+
+
+def venda_para_tela(v):
+    v["forma"], v["parcelas"] = separar_forma(v["forma"])
+    return v
 
 
 def _digital(loja, cart, total):
@@ -1171,7 +1234,7 @@ def ids_vendas_na_planilha():
     return set(banco().ler("Vendas")["id"])
 
 
-def finalizar(loja, vend, forma, tipo_d, vd, recebido):
+def finalizar(loja, vend, forma, tipo_d, vd, recebido, parcelas=1):
     """Grava a venda e só diz 'concluída' depois que a planilha confirmar.
     - O número da venda é criado na 1ª tentativa e reaproveitado nas próximas (sem duplicar).
     - Se falhar, o carrinho fica como está e a próxima tentativa completa o que faltou.
@@ -1188,14 +1251,14 @@ def finalizar(loja, vend, forma, tipo_d, vd, recebido):
     try:
         if pend and pend["digital"] != dig:
             if pend.get("falhou") and pend["venda"]["id"] in ids_vendas_na_planilha():
-                st.session_state.ultima = dict(pend["venda"], itens=pend["itens"], situacao="ja_existia")
+                st.session_state.ultima = venda_para_tela(dict(pend["venda"], itens=pend["itens"], situacao="ja_existia"))
                 limpar_venda()
                 gravou()
                 st.rerun()
             pend = None
         if not pend:
             pend = {"digital": dig, "id": novo_id("V"), "data": agora_txt()}
-        venda = {"id": pend["id"], "data": pend["data"], "loja": loja, "vendedor": vend, "forma": forma,
+        venda = {"id": pend["id"], "data": pend["data"], "loja": loja, "vendedor": vend, "forma": forma_na_planilha(forma, parcelas),
                  "subtotal": subtotal, "desconto": desconto, "total": total, "recebido": round(recebido, 2),
                  "troco": troco, "usuario": quem(), "status": "ok"}
         itens = [{"venda_id": pend["id"], "data": pend["data"], "loja": loja, "produto_id": it["id"],
@@ -1213,7 +1276,7 @@ def finalizar(loja, vend, forma, tipo_d, vd, recebido):
             st.code(f"{type(e).__name__}: {e}")
         return
     gravou()
-    st.session_state.ultima = dict(venda, itens=itens, situacao=situacao)
+    st.session_state.ultima = venda_para_tela(dict(venda, itens=itens, situacao=situacao))
     limpar_venda()
     st.rerun()
 
