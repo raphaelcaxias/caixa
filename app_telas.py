@@ -180,7 +180,7 @@ def tela_vendas(loja_atual):
     if v.empty:
         st.info("Nenhuma venda nesse período.")
         return
-    mostra = v.assign(hora=v["dt"].dt.strftime("%d/%m %H:%M"), pagamento=v["forma"].map(NOME_FORMA).fillna(v["forma"]),
+    mostra = v.assign(hora=v["dt"].dt.strftime("%d/%m %H:%M"), pagamento=[rotulo_pagamento(f, p) for f, p in zip(v["forma"], v["parcelas"])],
                       situacao=v["status"].map({"ok": "ok", "cancelada": "CANCELADA"}))
     st.dataframe(reais(mostra[["id", "hora", "loja", "vendedor", "pagamento", "desconto", "total", "situacao"]],
                        "desconto", "total"), hide_index=True, width="stretch", height=320,
@@ -501,7 +501,9 @@ def texto_comprovante(v):
         linhas.append(f"{int(it['qtd'])}x {it['produto']} — {brl(it['total'])}")
     if float(v["desconto"]):
         linhas.append(f"Desconto: -{brl(v['desconto'])}")
-    linhas += ["", f"*Total: {brl(v['total'])}* ({NOME_FORMA.get(v['forma'], v['forma'])})"]
+    linhas += ["", f"*Total: {brl(v['total'])}* ({rotulo_pagamento(v['forma'], v.get('parcelas', 1))})"]
+    if v["forma"] == "credito" and int(v.get("parcelas", 1)) > 1:
+        linhas.append(f"{int(v['parcelas'])}x de {brl(round(float(v['total']) / int(v['parcelas']), 2))} no cartão")
     if v["forma"] == "dinheiro" and float(v["troco"]) > 0:
         linhas.append(f"Recebido {brl(v['recebido'])} · troco {brl(v['troco'])}")
     linhas += ["", "Obrigada pela preferência! 💋"]
